@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '17 */8 * * *'
   workflow_dispatch:
+    inputs:
+      force_deploy:
+        description: Deploy the current validated package even when upstream has no rule changes
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -25,6 +31,7 @@ jobs:
           python-version: '3.x'
 
       - name: Extract and validate data-only rules
+        id: sync
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RULES_SIGNING_PRIVATE_KEY: ${{ secrets.RULES_SIGNING_PRIVATE_KEY }}
@@ -32,6 +39,29 @@ jobs:
 
       - name: Run safety tests
         run: python3 scripts/test_sync_rules.py
+
+      - name: Prepare Pages deployment
+        if: steps.sync.outputs.changed == 'true' || inputs.force_deploy == true
+        run: |
+          rm -rf .pages-deploy
+          mkdir -p .pages-deploy
+          cp manifest.json rules.json whitelist.json changelog.json LICENSE .pages-deploy/
+
+      - name: Deploy validated package to Cloudflare Pages
+        if: steps.sync.outputs.changed == 'true' || inputs.force_deploy == true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4.171.0 pages deploy .pages-deploy \
+            --project-name magic-adblock-rules \
+            --branch main \
+            --commit-hash "$GITHUB_SHA" \
+            --commit-message "deploy: publish validated Magic AdBlock rules"
+
+      - name: Verify production package
+        if: steps.sync.outputs.changed == 'true' || inputs.force_deploy == true
+        run: node scripts/verify_deployed_package.mjs https://magic-adblock-rules.pages.dev
 
       - name: Upload extraction report
         if: always()
@@ -45,13 +75,14 @@ jobs:
           if-no-files-found: ignore
 
       - name: Commit and publish validated package
+        if: steps.sync.outputs.changed == 'true'
         run: |
-          if [ -z "$(git status --porcelain)" ]; then
+          git add manifest.json rules.json whitelist.json changelog.json
+          if git diff --cached --quiet; then
             echo "No validated rule changes to publish."
             exit 0
           fi
           git config user.name "Magic AdBlock Rules Bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add manifest.json rules.json whitelist.json changelog.json
           git commit -m "sync: publish validated upstream rules"
           git push origin HEAD:main
