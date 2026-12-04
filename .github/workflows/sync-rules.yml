@@ -1,0 +1,57 @@
+name: Sync upstream stable rules
+
+on:
+  schedule:
+    - cron: '17 */8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rules-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout rules repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Extract and validate data-only rules
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RULES_SIGNING_PRIVATE_KEY: ${{ secrets.RULES_SIGNING_PRIVATE_KEY }}
+        run: python3 scripts/sync_rules.py --repo-root .
+
+      - name: Run safety tests
+        run: python3 scripts/test_sync_rules.py
+
+      - name: Upload extraction report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rules-sync-report-${{ github.run_number }}
+          path: |
+            manifest.json
+            rules.json
+            changelog.json
+          if-no-files-found: ignore
+
+      - name: Commit and publish validated package
+        run: |
+          if git diff --quiet; then
+            echo "No validated rule changes to publish."
+            exit 0
+          fi
+          git config user.name "Magic AdBlock Rules Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json rules.json whitelist.json changelog.json
+          git commit -m "sync: publish validated upstream rules"
+          git push origin HEAD:main
