@@ -23,10 +23,10 @@ class RuleSafetyTests(unittest.TestCase):
             "splashad": ("开屏", "Splash")
         ]
         // Curated lowercased single splash/ad config filenames
-        static let exactAdConfigFiles: [String: (zh: String, en: String)] = [
-            "splash_ad.json": ("配置", "Config")
-        ]
-        ]
+    static let exactAdConfigFiles: [String: (zh: String, en: String)] = [
+        "splash_ad.json": ("配置", "Config")
+    ]
+    ]
         '''
         result = extract_rules(source)
         self.assertEqual(3, len(result))
