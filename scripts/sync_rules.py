@@ -25,7 +25,7 @@ from pathlib import Path
 UPSTREAM_OWNER = "Kianuni"
 UPSTREAM_REPO = "Erosion-CN"
 SOURCE_FILE = "Erosion/Tweaks/CacheCleaner/AdCacheBlockerView.swift"
-ALLOWED_ROOTS = ("Documents", "Library/Caches", "Library/Application Support", "tmp")
+ALLOWED_ROOTS = ("Documents", "Library/Caches", "Library/Application Support", "Library/DownloadCenter", "tmp")
 HIGH_RISK = {
     "webkit", "cookies", "httpstorages", "database", "databases",
     "downloads", "download", "uploads", "upload", "snapshots",

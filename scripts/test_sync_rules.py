@@ -6,7 +6,7 @@ from sync_rules import extract_rules, safe_path
 
 class RuleSafetyTests(unittest.TestCase):
     def test_allowed_roots(self):
-        for path in ("Documents/AdCache", "Library/Caches/SplashAd", "Library/Application Support/AdCache", "tmp/ads"):
+        for path in ("Documents/AdCache", "Library/Caches/SplashAd", "Library/Application Support/AdCache", "Library/DownloadCenter/Ads", "tmp/ads"):
             self.assertTrue(safe_path(path))
 
     def test_rejects_escape_and_sensitive_paths(self):
