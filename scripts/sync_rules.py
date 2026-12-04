@@ -224,6 +224,14 @@ process.stdin.on('end', () => {
     return result.stdout.decode("ascii").strip()
 
 
+def set_output(name: str, value: str) -> None:
+    output = os.environ.get("GITHUB_OUTPUT")
+    if not output:
+        return
+    with open(output, "a", encoding="utf-8") as handle:
+        handle.write(f"{name}={value}\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", default=".")
@@ -247,6 +255,7 @@ def main() -> None:
     current_rules = extract_rules(fetch_text(source_url))
     old_manifest = read_json(root / "manifest.json", {})
     if old_manifest.get("upstreamCommit") == commit and old_manifest.get("upstreamTag") == tag:
+        set_output("changed", "false")
         print("No upstream rule change; no release generated.")
         return
 
@@ -308,6 +317,7 @@ def main() -> None:
     (root / "whitelist.json").write_bytes(whitelist_bytes)
     (root / "changelog.json").write_bytes(changelog_bytes)
     (root / "manifest.json").write_bytes(compact_json(manifest))
+    set_output("changed", "true")
     print(json.dumps({"tag": tag, "commit": commit, "rules": len(current_rules), "changes": len(changelog)}, ensure_ascii=False))
 
 
